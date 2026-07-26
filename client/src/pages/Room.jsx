@@ -1,239 +1,168 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useState, useCallback } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import axios from "axios";
 
 import {
   LiveKitRoom,
-  VideoConference
+  VideoConference,
 } from "@livekit/components-react";
-
 import "@livekit/components-styles";
 
-import axios from "axios";
-
+import SharedCamera from "../components/SharedCamera";
 import FaceMonitor from "../components/FaceMonitor";
+import LiveKitMonitor from "../components/LiveKitMonitor";
 
-import {
-  getToken
-} from "../services/livekit";
+import { getToken } from "../services/livekit";
 
 function Room() {
+  const { meetingId } = useParams();
+  const navigate = useNavigate();
 
-  const { meetingId } =
-    useParams();
+  const [token, setToken] = useState("");
+  const [videoElement, setVideoElement] = useState(null);
 
-  const [token, setToken] =
-    useState("");
+  // ==========================
+  // Shared Camera Callback
+  // ==========================
+  const handleVideoReady = useCallback((video) => {
+    setVideoElement(video);
+  }, []);
 
-  // =========================
-  // SAVE LEAVE TIME
-  // =========================
+  // ==========================
+  // Save Leave Time
+  // ==========================
+  const saveLeaveTime = async () => {
+    try {
+      const attendanceId = localStorage.getItem("attendanceId");
 
-  const saveLeaveTime =
-    async () => {
+      if (!attendanceId) return;
 
+      await axios.post(
+        "http://localhost:5000/api/attendance/leave",
+        {
+          attendanceId,
+        }
+      );
+
+      console.log("Leave time saved");
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // ==========================
+  // Meeting Initialization
+  // ==========================
+  useEffect(() => {
+    const initializeMeeting = async () => {
       try {
+        const participantName =
+          localStorage.getItem("participantName") ||
+          `user-${crypto.randomUUID()}`;
 
-        const attendanceId =
-          localStorage.getItem(
-            "attendanceId"
-          );
+        const participantEmail =
+          localStorage.getItem("participantEmail") ||
+          `${participantName}@gmail.com`;
 
-        if (!attendanceId)
-          return;
+        localStorage.setItem("participantName", participantName);
+        localStorage.setItem("participantEmail", participantEmail);
+        localStorage.setItem("meetingId", meetingId);
 
-        await axios.post(
-          "http://localhost:5000/api/attendance/leave",
+        // Generate LiveKit Token
+        const generatedToken = await getToken(
+          meetingId,
+          participantName
+        );
+
+        setToken(generatedToken);
+
+        // Save Attendance
+        const response = await axios.post(
+          "http://localhost:5000/api/attendance/join",
           {
-            attendanceId
+            meetingId,
+            participantName,
+            participantEmail,
           }
         );
 
-        console.log(
-          "Leave Time Saved"
+        localStorage.setItem(
+          "attendanceId",
+          response.data.attendance._id
         );
 
-      } catch (error) {
-
-        console.log(error);
-
+        console.log("Attendance Saved");
+      } catch (err) {
+        console.error(err);
       }
-
     };
 
-  // =========================
-  // INITIALIZE MEETING
-  // =========================
-
-  useEffect(() => {
-
-    const initializeMeeting =
-      async () => {
-
-        try {
-
-          const participantName =
-            localStorage.getItem(
-              "participantName"
-            ) ||
-            `user-${crypto.randomUUID()}`;
-
-          const participantEmail =
-            localStorage.getItem(
-              "participantEmail"
-            ) ||
-            `${participantName}@gmail.com`;
-
-          localStorage.setItem(
-            "participantName",
-            participantName
-          );
-
-          localStorage.setItem(
-            "participantEmail",
-            participantEmail
-          );
-
-          // Generate LiveKit Token
-
-          const generatedToken =
-            await getToken(
-              meetingId,
-              participantName
-            );
-
-          setToken(
-            generatedToken
-          );
-
-          // Save Attendance
-
-          const response =
-            await axios.post(
-              "http://localhost:5000/api/attendance/join",
-              {
-                meetingId,
-                participantName,
-                participantEmail
-              }
-            );
-
-          localStorage.setItem(
-            "attendanceId",
-            response.data.attendance._id
-          );
-
-          console.log(
-            "Attendance Saved"
-          );
-
-        } catch (error) {
-
-          console.log(
-            error
-          );
-
-        }
-
-      };
-
     initializeMeeting();
-
   }, [meetingId]);
 
-  // =========================
-  // SAVE LEAVE ON TAB CLOSE
-  // =========================
-
+  // ==========================
+  // Save Leave on Tab Close
+  // ==========================
   useEffect(() => {
+    const handleUnload = () => {
+      const attendanceId =
+        localStorage.getItem("attendanceId");
 
-    const handleUnload =
-      () => {
+      if (!attendanceId) return;
 
-        saveLeaveTime();
+      navigator.sendBeacon(
+        "http://localhost:5000/api/attendance/leave",
+        new Blob(
+          [
+            JSON.stringify({
+              attendanceId,
+            }),
+          ],
+          {
+            type: "application/json",
+          }
+        )
+      );
+    };
 
-      };
-
-    window.addEventListener(
-      "beforeunload",
-      handleUnload
-    );
+    window.addEventListener("beforeunload", handleUnload);
 
     return () => {
-
       window.removeEventListener(
         "beforeunload",
         handleUnload
       );
-
     };
-
   }, []);
 
-  // =========================
-  // LOADING
-  // =========================
-
+  // ==========================
+  // Loading
+  // ==========================
   if (!token) {
-
     return (
       <div
         style={{
-          textAlign: "center",
-          marginTop: "100px"
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          height: "100vh",
         }}
       >
-        <h2>
-          Loading Meeting...
-        </h2>
+        <h2>Loading Meeting...</h2>
       </div>
     );
-
   }
 
-  // =========================
+  // ==========================
   // UI
-  // =========================
-
+  // ==========================
   return (
     <div
       style={{
-        height: "100vh"
+        height: "100vh",
+        position: "relative",
       }}
     >
-
-      {/* Face Monitoring */}
-
-      <FaceMonitor />
-
-      {/* Leave Button */}
-
-      <button
-        onClick={async () => {
-
-          await saveLeaveTime();
-
-          window.location.href =
-            "/";
-
-        }}
-        style={{
-          position: "absolute",
-          top: 10,
-          right: 10,
-          zIndex: 9999,
-          padding: "10px 20px",
-          background: "red",
-          color: "white",
-          border: "none",
-          borderRadius: "8px",
-          cursor: "pointer"
-        }}
-      >
-        Leave Meeting
-      </button>
-
-      {/* LiveKit */}
-
       <LiveKitRoom
         token={token}
         serverUrl="wss://meeting-sjngepr9.livekit.cloud"
@@ -241,14 +170,42 @@ function Room() {
         video={true}
         audio={true}
       >
+        {/* Shared Camera */}
+        <SharedCamera onVideoReady={handleVideoReady} />
 
+        {/* Face Detection */}
+        <FaceMonitor video={videoElement} />
+
+        {/* LiveKit Monitoring */}
+        <LiveKitMonitor />
+
+        {/* Meeting UI */}
         <VideoConference />
-
       </LiveKitRoom>
 
+      {/* Leave Button */}
+      <button
+        onClick={async () => {
+          await saveLeaveTime();
+          navigate("/");
+        }}
+        style={{
+          position: "absolute",
+          top: 10,
+          right: 10,
+          zIndex: 9999,
+          padding: "10px 20px",
+          background: "#dc2626",
+          color: "#fff",
+          border: "none",
+          borderRadius: "8px",
+          cursor: "pointer",
+        }}
+      >
+        Leave Meeting
+      </button>
     </div>
   );
-
 }
 
 export default Room;

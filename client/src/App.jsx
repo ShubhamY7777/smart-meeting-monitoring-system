@@ -1,5 +1,4 @@
 import {
-  BrowserRouter,
   Routes,
   Route,
   Navigate
@@ -18,187 +17,126 @@ import FaceVerification from "./pages/FaceVerification";
 import TeacherDashboard from "./pages/TeacherDashboard";
 import EditMeeting from "./pages/EditMeeting";
 import StudentDashboard from "./pages/StudentDashboard";
+import TeacherMonitoring from "./pages/TeacherMonitoring";
 function App() {
 
-  const token =
-    localStorage.getItem("token");
+  const token = localStorage.getItem("token");
 
   return (
-    <BrowserRouter>
+    <Routes>
 
-      <Routes>
+      <Route
+        path="/"
+        element={
+          token
+            ? <Navigate to="/dashboard" />
+            : <Login />
+        }
+      />
 
-        {/* Login */}
+      <Route
+        path="/register"
+        element={
+          token
+            ? <Navigate to="/dashboard" />
+            : <Register />
+        }
+      />
 
-        <Route
-          path="/"
-          element={
-            token
-              ? (
-                <Navigate
-                  to="/dashboard"
-                />
-              )
-              : (
-                <Login />
-              )
-          }
-        />
+      <Route
+        path="/dashboard"
+        element={
+          token
+            ? <Dashboard />
+            : <Navigate to="/" />
+        }
+      />
 
-        {/* Register */}
+      <Route
+        path="/create-meeting"
+        element={
+          token
+            ? <CreateMeeting />
+            : <Navigate to="/" />
+        }
+      />
 
-        <Route
-          path="/register"
-          element={
-            token
-              ? (
-                <Navigate
-                  to="/dashboard"
-                />
-              )
-              : (
-                <Register />
-              )
-          }
-        />
+      <Route
+        path="/upload-participants"
+        element={
+          token
+            ? <UploadParticipants />
+            : <Navigate to="/" />
+        }
+      />
 
-        {/* Dashboard */}
+      <Route
+        path="/my-meetings"
+        element={
+          token
+            ? <MyMeetings />
+            : <Navigate to="/" />
+        }
+      />
 
-        <Route
-          path="/dashboard"
-          element={
-            token
-              ? (
-                <Dashboard />
-              )
-              : (
-                <Navigate
-                  to="/"
-                />
-              )
-          }
-        />
+      <Route
+        path="/participants/:meetingId"
+        element={
+          token
+            ? <Participants />
+            : <Navigate to="/" />
+        }
+      />
 
-        {/* Create Meeting */}
+      <Route
+        path="/join"
+        element={<JoinMeeting />}
+      />
 
-        <Route
-          path="/create-meeting"
-          element={
-            token
-              ? (
-                <CreateMeeting />
-              )
-              : (
-                <Navigate
-                  to="/"
-                />
-              )
-          }
-        />
+      <Route
+        path="/face-verification"
+        element={<FaceVerification />}
+      />
 
-        {/* Upload Participants */}
+      <Route
+        path="/room/:meetingId"
+        element={<Room />}
+      />
 
-        <Route
-          path="/upload-participants"
-          element={
-            token
-              ? (
-                <UploadParticipants />
-              )
-              : (
-                <Navigate
-                  to="/"
-                />
-              )
-          }
-        />
+      <Route
+        path="/edit-meeting/:meetingId"
+        element={<EditMeeting />}
+      />
 
-        {/* My Meetings */}
+      <Route
+        path="/teacher-dashboard"
+        element={
+          token
+            ? <TeacherDashboard />
+            : <Navigate to="/" />
+        }
+      />
 
-        <Route
-          path="/my-meetings"
-          element={
-            token
-              ? (
-                <MyMeetings />
-              )
-              : (
-                <Navigate
-                  to="/"
-                />
-              )
-          }
-        />
-
-        {/* Participants */}
-
-        <Route
-          path="/participants/:meetingId"
-          element={
-            token
-              ? (
-                <Participants />
-              )
-              : (
-                <Navigate
-                  to="/"
-                />
-              )
-          }
-        />
-
-        {/* Join Meeting */}
-
-        <Route
-          path="/join"
-          element={<JoinMeeting />}
-        />
-
-        {/* Face Verification */}
-
-        <Route
-          path="/face-verification"
-          element={<FaceVerification />}
-        />
-
-        {/* Meeting Room */}
-
-        <Route
-          path="/room/:meetingId"
-          element={<Room />}
-        />
-        <Route
-  path="/edit-meeting/:meetingId"
-  element={<EditMeeting />}
+      <Route
+        path="/student-dashboard"
+        element={
+          token
+            ? <StudentDashboard />
+            : <Navigate to="/" />
+        }
+      />
+      <Route
+    path="/live-monitoring"
+    element={
+        token
+        ?
+        <TeacherMonitoring/>
+        :
+        <Navigate to="/"/>
+    }
 />
 
-        {/* Teacher Dashboard */}
-
-        <Route
-          path="/teacher-dashboard"
-          element={
-            token
-              ? (
-                <TeacherDashboard />
-              )
-              : (
-                <Navigate
-                  to="/"
-                />
-              )
-          }
-        />
-             <Route
-  path="/student-dashboard"
-  element={
-    token
-      ? <StudentDashboard />
-      : <Navigate to="/" />
-  }
-/>
-      </Routes>
-
-    </BrowserRouter>
+    </Routes>
   );
 }
 

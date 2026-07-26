@@ -1,72 +1,88 @@
 const mongoose = require("mongoose");
 
-const attendanceSchema = new mongoose.Schema(
+const AttendanceSchema = new mongoose.Schema(
   {
-    // Meeting ID
-    meetingId: {
+  meetingId: {
       type: String,
       required: true,
     },
 
-    // Participant Name
-    participantName: {
+  participantName: {
       type: String,
       required: true,
     },
 
-    // Participant Email
-    participantEmail: {
+  participantEmail: {
       type: String,
       required: true,
     },
 
-    // Face Verification Status
-    faceVerified: {
+  faceVerified: {
       type: Boolean,
       default: false,
     },
 
-    // Join Time
-    joinTime: {
+  joinTime: {
       type: Date,
       default: null,
     },
 
-    // Leave Time
-    leaveTime: {
+  leaveTime: {
       type: Date,
       default: null,
     },
 
-    // Total Face Missing Duration (minutes)
+    attendancePercentage: {
+      type: Number,
+      default: 0,
+    },
+
     faceMissingMinutes: {
       type: Number,
       default: 0,
     },
 
-    // Total Camera Off Duration (minutes)
-    cameraOffMinutes: {
+  cameraOffMinutes: {
       type: Number,
       default: 0,
     },
 
-    // Attendance Status
+    multipleFacesCount: {
+      type: Number,
+      default: 0,
+    },
+
+    mobileDetectedCount: {
+      type: Number,
+      default: 0,
+    },
+
+    sleepingCount: {
+      type: Number,
+      default: 0,
+    },
+
+    lookingAwayCount: {
+      type: Number,
+      default: 0,
+    },
+
+    warnings: [
+      {
+        type: String,
+      },
+    ],
+
     status: {
       type: String,
       enum: [
+        "Pending",
         "Present",
         "Absent",
-        "Pending",
-      ],
+         ],
       default: "Pending",
     },
-
-    // Attendance Percentage
-    attendancePercentage: {
-      type: Number,
-      default: 0,
-    },
-  },
+   },
   {
     timestamps: true,
   }
@@ -74,5 +90,5 @@ const attendanceSchema = new mongoose.Schema(
 
 module.exports = mongoose.model(
   "Attendance",
-  attendanceSchema
+  AttendanceSchema
 );

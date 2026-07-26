@@ -1,13 +1,23 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { Buffer } from "buffer";
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
+import { GoogleOAuthProvider } from "@react-oauth/google";
 
-window.Buffer = Buffer;
-window.global = window;
+import App from "./App";
+import { CameraProvider } from "./context/CameraContext";
 
-import "./index.css";
-import App from "./App.jsx";
-
-createRoot(document.getElementById("root")).render(
-  <App />
+ReactDOM.createRoot(
+  document.getElementById("root")
+).render(
+  <React.StrictMode>
+    <GoogleOAuthProvider
+      clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}
+    >
+      <CameraProvider>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </CameraProvider>
+    </GoogleOAuthProvider>
+  </React.StrictMode>
 );

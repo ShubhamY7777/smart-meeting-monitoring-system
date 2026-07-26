@@ -14,8 +14,8 @@ const connectDB = require("./config/db");
 const authRoutes = require("./routes/AuthRoutes");
 const meetingRoutes = require("./routes/MeetingRoutes");
 const attendanceRoutes = require("./routes/AttendanceRoutes");
-
-
+const googleRoutes = require("./routes/GoogleRoutes");
+const monitoringRoutes = require("./routes/MonitoringRoutes");
 // Connect Database
 connectDB();
 
@@ -35,12 +35,15 @@ const io = new Server(server, {
 // Middleware
 app.use(cors());
 app.use(express.json());
+app.set("io", io);
 
 // API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/meetings", meetingRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/livekit",livekitRoutes);
+app.use("/api/google", googleRoutes);
+app.use("/api/monitoring",monitoringRoutes);
 
 // Home Route
 app.get("/", (req, res) => {

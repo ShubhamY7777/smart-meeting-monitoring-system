@@ -1,6 +1,7 @@
 import { useState } from "react";
 import axios from "axios";
 import { useNavigate, Link } from "react-router-dom";
+import { GoogleLogin } from "@react-oauth/google";
 
 function Login() {
   const navigate = useNavigate();
@@ -26,8 +27,7 @@ function Login() {
     password
   }
 );
-
-localStorage.setItem(
+ localStorage.setItem(
   "token",
   res.data.token
 );
@@ -65,6 +65,49 @@ localStorage.setItem(
       );
     }
   };
+const handleGoogleLogin = async (
+  credentialResponse
+) => {
+  try {
+
+    const res = await axios.post(
+      "http://localhost:5000/api/auth/google-login",
+      {
+        credential:
+          credentialResponse.credential,
+      }
+    );
+
+    localStorage.setItem(
+      "token",
+      res.data.token
+    );
+
+    localStorage.setItem(
+      "email",
+      res.data.user.email
+    );
+
+    localStorage.setItem(
+      "role",
+      res.data.user.role
+    );
+
+    if (
+      res.data.user.role ===
+      "student"
+    ) {
+      navigate("/student-dashboard");
+    } else {
+      navigate("/dashboard");
+    }
+
+  } catch (error) {
+
+    alert("Google Login Failed");
+
+  }
+};
 
   return (
     <div
@@ -178,18 +221,72 @@ localStorage.setItem(
             Login
           </button>
         </form>
+        <div
+  style={{
+    marginTop: "20px",
+    marginBottom: "20px",
+    display: "flex",
+    justifyContent: "center",
+  }}
+>
+  <GoogleLogin
+    onSuccess={handleGoogleLogin}
+    onError={() => {
+      alert("Google Login Failed");
+    }}
+    useOneTap
+  />
+</div>
+<div
+  style={{
+    display: "flex",
+    justifyContent: "flex-end",
+    marginBottom: "15px",
+  }}
+>
+  <Link
+    to="/forgot-password"
+    style={{
+      color: "#2563eb",
+      textDecoration: "none",
+      fontSize: "14px",
+    }}
+  >
+    Forgot Password?
+  </Link>
+</div>
 
-        <p
-          style={{
-            textAlign: "center",
-            marginTop: "20px",
-          }}
-        >
-          Don't have an account?{" "}
-          <Link to="/register">
-            Register
-          </Link>
-        </p>
+        <hr
+  style={{
+    margin: "20px 0",
+    border: "1px solid #eee",
+  }}
+/>
+
+<p
+  style={{
+    textAlign: "center",
+    color: "#555",
+  }}
+>
+  Don't have an account?
+</p>
+
+<Link
+  to="/register"
+  style={{
+    display: "block",
+    textAlign: "center",
+    textDecoration: "none",
+    background: "#10b981",
+    color: "white",
+    padding: "12px",
+    borderRadius: "10px",
+    fontWeight: "bold",
+  }}
+>
+  Create New Account
+</Link>
       </div>
     </div>
   );

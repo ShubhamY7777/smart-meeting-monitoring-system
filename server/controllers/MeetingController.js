@@ -5,47 +5,114 @@ const Attendance = require("../models/Attendance");
 const { v4: uuidv4 } = require("uuid");
 const { sendInvitation } = require("../services/emailService");
 const ExcelJS = require("exceljs");
-
-
-// Create Meeting
-const createMeeting = async (req, res) => {
-try {
+const User = require("../models/User");
+const Monitoring = require("../models/Monitoring");
 
 
 const {
-  title,
-  description,
-  date,
-  startTime,
-  endTime
-} = req.body;
-
-const meeting = await Meeting.create({
-  meetingId: uuidv4(),
-  title,
-  description,
-  date,
-  startTime,
-  endTime
-});
-
-res.status(201).json({
-  message: "Meeting Created",
-  meeting
-});
+  createGoogleMeet,
+  addAttendeesToMeeting
+} = require("../services/googleCalendarService");
 
 
-} catch (error) {
+// Create Meeting
+// Create Meeting
+const createMeeting = async (req, res) => {
+  try {
 
+    const {
+      title,
+      description,
+      date,
+      startTime,
+      endTime,
+      platform
+    } = req.body;
 
-res.status(500).json({
-  error: error.message
-});
+    // Get logged in teacher
+    const teacher = await User.findOne({
+      email: req.body.email
+    });
 
+    if (!teacher) {
+      return res.status(404).json({
+        success: false,
+        message: "Teacher not found"
+      });
+    }
 
-}
-};
+    // Create Meeting Object
+    const meeting = new Meeting({
+      meetingId: uuidv4(),
+      title,
+      description,
+      date,
+      startTime,
+      endTime,
+      platform,
+      createdBy: teacher._id,
+      organizerEmail: teacher.email
+    });
 
+    // ===========================
+    // GOOGLE MEET INTEGRATION
+    // ===========================
+
+    if (
+      platform === "Google Meet" &&
+      teacher.googleConnected
+    ) {
+
+      // Convert Date + Time
+
+      const startDateTime =
+        new Date(`${date}T${startTime}:00`);
+
+      const endDateTime =
+        new Date(`${date}T${endTime}:00`);
+
+      console.log("Calling Google Calendar...");
+
+const googleMeeting =
+await createGoogleMeet(
+    teacher,
+    {
+        title,
+        description,
+        startTime: startDateTime,
+        endTime: endDateTime
+    }
+);
+
+console.log("Google Response:");
+console.log(googleMeeting);
+
+      meeting.meetLink =
+        googleMeeting.meetLink;
+
+      meeting.calendarEventId =
+        googleMeeting.eventId;
+    }
+
+    await meeting.save();
+
+    res.status(201).json({
+      success: true,
+      message: "Meeting Created Successfully",
+      meeting
+    });
+
+  } catch (error) {
+
+    console.log(error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+
+  }
+ };
 // Upload Participants
 const uploadParticipants = async (req, res) => {
 try {
@@ -118,6 +185,23 @@ const participants =
   await Participant.find({
     meetingId
   });
+const teacher =
+await User.findById(
+    meeting.createdBy
+);
+
+if (
+    meeting.platform === "Google Meet" &&
+    meeting.calendarEventId
+) {
+
+    await addAttendeesToMeeting(
+        teacher,
+        meeting.calendarEventId,
+        participants
+    );
+
+}
 
 res.status(200).json(
   participants
@@ -137,52 +221,75 @@ res.status(500).json({
 
 // Send Invitations
 const sendInvitations = async (req, res) => {
-try {
+  try {
 
+    const { meetingId } = req.body;
 
-const { meetingId } = req.body;
+    const meeting = await Meeting.findOne({
+      meetingId,
+    });
 
-const meeting =
-  await Meeting.findOne({
-    meetingId
-  });
+    if (!meeting) {
+      return res.status(404).json({
+        message: "Meeting not found",
+      });
+    }
 
-if (!meeting) {
-  return res.status(404).json({
-    message: "Meeting not found"
-  });
-}
+    const participants = await Participant.find({
+      meetingId,
+    });
 
-const participants =
-  await Participant.find({
-    meetingId
-  });
+    // Find teacher
+    const teacher = await User.findOne({
+      email: meeting.organizerEmail,
+    });
 
-for (const participant of participants) {
+    if (!teacher) {
+      return res.status(404).json({
+        message: "Teacher not found",
+      });
+    }
 
-  await sendInvitation(
-    participant,
-    meeting
-  );
+    // Add participants to Google Calendar
+    if (
+      teacher.googleConnected &&
+      meeting.calendarEventId
+    ) {
 
-}
+      await addAttendeesToMeeting(
+        teacher,
+        meeting.calendarEventId,
+        participants
+      );
 
-res.status(200).json({
-  message:
-    "Invitations Sent Successfully",
-  total: participants.length
-});
+    }
 
+    // Send custom emails
+    for (const participant of participants) {
 
-} catch (error) {
+      await sendInvitation(
+        participant,
+        meeting
+      );
 
+    }
 
-res.status(500).json({
-  error: error.message
-});
+    res.status(200).json({
+      success: true,
+      message: "Invitations Sent Successfully",
+      total: participants.length,
+    });
 
+  } catch (error) {
 
-}
+    console.log(error);
+
+    res.status(500).json({
+      success: false,
+      error: error.message,
+    });
+
+  }
 };
 
 // Get All Meetings
@@ -551,6 +658,93 @@ const updateMeeting =
       meeting,
     });
 };
+// Save Monitoring Event
+const saveMonitoringEvent = async (req, res) => {
+  try {
+
+    const {
+      meetingId,
+      participantEmail,
+      participantName,
+      eventType,
+      confidence,
+      duration
+    } = req.body;
+
+    // Save event
+    const event = await Monitoring.create({
+      meetingId,
+      participantEmail,
+      participantName,
+      eventType,
+      confidence,
+      duration
+    });
+
+    // Update Attendance Summary
+    const attendance =
+      await Attendance.findOne({
+        meetingId,
+        participantEmail
+      });
+
+    if (attendance) {
+
+      switch (eventType) {
+
+        case "FACE_MISSING":
+          attendance.faceMissingMinutes += duration;
+          attendance.warnings.push("Face Missing");
+          break;
+
+        case "CAMERA_OFF":
+          attendance.cameraOffMinutes += duration;
+          attendance.warnings.push("Camera Off");
+          break;
+
+        case "MULTIPLE_FACES":
+          attendance.multipleFacesCount += 1;
+          attendance.warnings.push("Multiple Faces");
+          break;
+
+        case "LOOKING_AWAY":
+          attendance.lookingAwayCount += 1;
+          attendance.warnings.push("Looking Away");
+          break;
+
+        case "SLEEPING":
+          attendance.sleepingCount += 1;
+          attendance.warnings.push("Sleeping Detected");
+          break;
+
+        case "MOBILE_DETECTED":
+          attendance.mobileDetectedCount += 1;
+          attendance.warnings.push("Mobile Detected");
+          break;
+
+      }
+
+      await attendance.save();
+
+    }
+
+    res.status(201).json({
+      success: true,
+      message: "Monitoring Updated",
+      event
+    });
+
+  } catch (error) {
+
+    console.log(error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+
+  }
+};
 
 module.exports = {
   createMeeting,
@@ -565,5 +759,6 @@ module.exports = {
   leaveMeeting,
   deleteMeeting,
   getMeetingById,
-  updateMeeting
+  updateMeeting,
+  saveMonitoringEvent
 }

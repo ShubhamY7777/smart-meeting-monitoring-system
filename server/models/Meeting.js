@@ -34,7 +34,27 @@ const MeetingSchema = new mongoose.Schema(
     createdBy:{
         type:mongoose.Schema.Types.ObjectId,
         ref:"User"
-    }
+    },
+
+    platform: {
+    type: String,
+    default: "Google Meet"
+},
+
+meetLink: {
+    type: String,
+    default: ""
+},
+
+calendarEventId: {
+    type: String,
+    default: ""
+},
+
+organizerEmail: {
+    type: String,
+    default: ""
+}
 },
 {
     timestamps:true
